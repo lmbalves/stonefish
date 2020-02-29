@@ -29,7 +29,6 @@
 #include "core/SimulationManager.h"
 #include "core/Console.h"
 #include "graphics/OpenGLPipeline.h"
-#include "utils/ScientificFileUtil.h"
 
 namespace sf
 {
