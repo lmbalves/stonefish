@@ -25,7 +25,6 @@
 
 #include "graphics/OpenGLFLS.h"
 
-#include <algorithm>
 #include "core/Console.h"
 #include "core/GraphicalSimulationApp.h"
 #include "core/SimulationManager.h"
@@ -37,41 +36,27 @@
 #include "graphics/OpenGLPipeline.h"
 #include "graphics/OpenGLContent.h"
 
-#define FLS_MAX_SINGLE_FOV 30.f
-#define FLS_VRES_FACTOR 1.f
+#define FLS_MAX_SINGLE_FOV 20.f
+#define FLS_VRES_FACTOR 0.1f
 
 namespace sf
 {
 
-GLSLShader* OpenGLFLS::sonarInputShader[2] = {nullptr, nullptr};
-GLSLShader* OpenGLFLS::sonarPostprocessShader = nullptr;
-GLSLShader* OpenGLFLS::sonarVisualizeShader = nullptr;
-
 OpenGLFLS::OpenGLFLS(glm::vec3 eyePosition, glm::vec3 direction, glm::vec3 sonarUp,
-                       GLint originX, GLint originY, GLfloat horizontalFOVDeg, GLfloat verticalFOVDeg, 
-                       GLuint numOfBeams, GLuint numOfBins, glm::vec2 range_, bool continuousUpdate)
-: OpenGLView(originX, originY, 2*numOfBins, numOfBins), randDist(0.f, 1.f)
+                     GLfloat horizontalFOVDeg, GLfloat verticalFOVDeg, GLuint numOfBeams, GLuint numOfBins, glm::vec2 range_)
+: OpenGLSonar(eyePosition, direction, sonarUp, glm::uvec2(2*numOfBins, numOfBins), range_)
 {
-    _needsUpdate = false;
-    continuous = continuousUpdate;
-    newData = false;
+    //FLS specs
     sonar = nullptr;
-    range = range_;
-    gain = 1.f;
-    settingsUpdated = false;
     nBeams = numOfBeams;
     nBins = numOfBins;
-    GLfloat binRange = (range.y-range.x)/(GLfloat)nBins;
-    nBeamSamples = glm::max((GLuint)ceilf(verticalFOVDeg * 1.f/binRange * FLS_VRES_FACTOR), (GLuint)2048);
-    cMap = ColorMap::ORANGE_COPPER;
-    
-    SetupSonar(eyePosition, direction, sonarUp);
-    UpdateTransform();
+    nBeamSamples = glm::min((GLuint)ceilf(verticalFOVDeg * (GLfloat)numOfBins * FLS_VRES_FACTOR), (GLuint)2048);
     
     fov.x = glm::radians(horizontalFOVDeg);
     fov.y = glm::radians(verticalFOVDeg);
     GLfloat hFactor = sinf(fov.x/2.f);
     viewportWidth = (GLint)ceilf(2.f*hFactor*numOfBins);
+    UpdateTransform();
 
     //Calculate necessary number of camera views
     GLuint nViews = (GLuint)ceilf(horizontalFOVDeg/FLS_MAX_SINGLE_FOV);
@@ -128,7 +113,7 @@ OpenGLFLS::OpenGLFLS(glm::vec3 eyePosition, glm::vec3 direction, glm::vec3 sonar
     outputTex[0] = OpenGLContent::GenerateTexture(GL_TEXTURE_2D, glm::uvec3(nBeams, nBins, 1), 
                                                   GL_R32F, GL_RED, GL_FLOAT, NULL, FilteringMode::BILINEAR, false);
     outputTex[1] = OpenGLContent::GenerateTexture(GL_TEXTURE_2D, glm::uvec3(nBeams, nBins, 1), 
-                                                  GL_R32F, GL_RED, GL_FLOAT, NULL, FilteringMode::BILINEAR, false);
+                                                  GL_R32F, GL_RED, GL_FLOAT, NULL, FilteringMode::TRILINEAR, false);
         
     //Sonar display fan
     glGenTextures(1, &displayTex);
@@ -144,11 +129,11 @@ OpenGLFLS::OpenGLFLS(glm::vec3 eyePosition, glm::vec3 direction, glm::vec3 sonar
     textures.push_back(FBOTexture(GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, displayTex));
     displayFBO = OpenGLContent::GenerateFramebuffer(textures);
     
-    glGenVertexArrays(1, &fanVAO);
-    OpenGLState::BindVertexArray(fanVAO);
+    glGenVertexArrays(1, &displayVAO);
+    OpenGLState::BindVertexArray(displayVAO);
     glEnableVertexAttribArray(0);
     
-    fanDiv = std::min((GLuint)ceil(horizontalFOVDeg), nBeams);
+    fanDiv = btMin((GLuint)ceil(horizontalFOVDeg), nBeams);
     GLfloat fanData[(fanDiv+1)*2][4];
     GLfloat Rmin = range.x/range.y;
     
@@ -168,8 +153,8 @@ OpenGLFLS::OpenGLFLS(glm::vec3 eyePosition, glm::vec3 direction, glm::vec3 sonar
         fanData[i*2+1][3] = 1.f;
     }
     
-    glGenBuffers(1, &fanBuf);
-    glBindBuffer(GL_ARRAY_BUFFER, fanBuf);
+    glGenBuffers(1, &displayVBO);
+    glBindBuffer(GL_ARRAY_BUFFER, displayVBO);
     glBufferData(GL_ARRAY_BUFFER, sizeof(fanData), fanData, GL_STATIC_DRAW);
     glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 4*sizeof(GLfloat), 0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -196,40 +181,29 @@ OpenGLFLS::OpenGLFLS(glm::vec3 eyePosition, glm::vec3 direction, glm::vec3 sonar
     sonarOutputShader->SetUniform("range", glm::vec3(range.x, range.y, (range.y-range.x)/(GLfloat)nBins));
     sonarOutputShader->SetUniform("gain", gain);
     OpenGLState::UseProgram(0);
+
+    //Load postprocess shader
+    sources.clear();
+    sources.push_back(GLSLSource(GL_COMPUTE_SHADER, "sonarPostprocess.comp"));
+    sonarPostprocessShader = new GLSLShader(sources);
+    sonarPostprocessShader->AddUniform("sonarOutput", ParameterType::INT);
+    sonarPostprocessShader->AddUniform("sonarPost", ParameterType::INT);
+    sonarPostprocessShader->Use();
+    sonarPostprocessShader->SetUniform("sonarOutput", TEX_POSTPROCESS1);
+    sonarPostprocessShader->SetUniform("sonarPost", TEX_POSTPROCESS2);
+    OpenGLState::UseProgram(0);
 }
 
 OpenGLFLS::~OpenGLFLS()
 {
     delete sonarOutputShader;
-    glDeleteTextures(1, &inputRangeIntensityTex);
-    glDeleteRenderbuffers(1, &inputDepthRBO);
-    glDeleteFramebuffers(1, &renderFBO);
+    delete sonarPostprocessShader;
     glDeleteTextures(2, outputTex);
-    glDeleteTextures(1, &displayTex);
-    glDeleteFramebuffers(1, &displayFBO);
-    glDeleteBuffers(1, &fanBuf);
-    glDeleteVertexArrays(1, &fanVAO);
-
-    if(sonar != nullptr)
-    {
-        glDeleteBuffers(1, &outputPBO);
-        glDeleteBuffers(1, &displayPBO);
-    }
-}
-
-void OpenGLFLS::SetupSonar(glm::vec3 _eye, glm::vec3 _dir, glm::vec3 _up)
-{
-    tempDir = _dir;
-    tempEye = _eye;
-    tempUp = _up;
 }
 
 void OpenGLFLS::UpdateTransform()
 {
-    eye = tempEye;
-    dir = tempDir;
-    up = tempUp;
-    SetupSonar();
+    OpenGLSonar::UpdateTransform();
     
     if(sonar == nullptr)
         return;
@@ -267,7 +241,6 @@ void OpenGLFLS::UpdateTransform()
         GLfloat fanData[(fanDiv+1)*2][4];
         GLfloat Rmin = range.x/range.y;
         GLfloat hFactor = sinf(fov.x/2.f);
-
         //Flipped vertically to account for OpenGL window coordinates
         for(GLuint i=0; i<fanDiv+1; ++i)
         {
@@ -284,7 +257,7 @@ void OpenGLFLS::UpdateTransform()
             fanData[i*2+1][3] = 1.f;
         }
     
-        glBindBuffer(GL_ARRAY_BUFFER, fanBuf);
+        glBindBuffer(GL_ARRAY_BUFFER, displayVBO);
         glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(fanData), fanData);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
@@ -312,62 +285,6 @@ void OpenGLFLS::UpdateTransform()
     }
 }
 
-void OpenGLFLS::SetupSonar()
-{
-    sonarTransform = glm::lookAt(eye, eye+dir, up);
-}
-
-glm::vec3 OpenGLFLS::GetEyePosition() const
-{
-    return eye;
-}
-
-glm::vec3 OpenGLFLS::GetLookingDirection() const
-{
-    return dir;
-}
-
-glm::vec3 OpenGLFLS::GetUpDirection() const
-{
-    return up;
-}
-
-glm::mat4 OpenGLFLS::GetProjectionMatrix() const
-{
-    return projection;
-}
-
-glm::mat4 OpenGLFLS::GetViewMatrix() const
-{
-    return sonarTransform;
-}
-
-GLfloat OpenGLFLS::GetFarClip() const
-{
-    return range.y;
-}
-
-void OpenGLFLS::Update()
-{
-    _needsUpdate = true;
-}
-
-bool OpenGLFLS::needsUpdate()
-{
-    if(_needsUpdate)
-    {
-        _needsUpdate = false;
-        return enabled;
-    }
-    else
-        return false;
-}
-
-void OpenGLFLS::setColorMap(ColorMap cm)
-{
-    cMap = cm;
-}
-
 void OpenGLFLS::setSonar(FLS* s)
 {
     sonar = s;
@@ -381,11 +298,6 @@ void OpenGLFLS::setSonar(FLS* s)
     glBindBuffer(GL_PIXEL_PACK_BUFFER, displayPBO);
     glBufferData(GL_PIXEL_PACK_BUFFER, viewportWidth * viewportHeight * 3, 0, GL_STREAM_READ);
     glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
-}
-
-ViewType OpenGLFLS::getType()
-{
-    return ViewType::FLS;
 }
 
 void OpenGLFLS::ComputeOutput(std::vector<Renderable>& objects)
@@ -458,11 +370,12 @@ void OpenGLFLS::ComputeOutput(std::vector<Renderable>& objects)
     OpenGLState::Viewport(0, 0, viewportWidth, viewportHeight);
     glClear(GL_COLOR_BUFFER_BIT);
     OpenGLState::BindTexture(TEX_POSTPROCESS1, GL_TEXTURE_2D, outputTex[1]);
+    glGenerateMipmap(GL_TEXTURE_2D);
     sonarVisualizeShader->Use();
     sonarVisualizeShader->SetUniform("texSonarData", TEX_POSTPROCESS1);
     sonarVisualizeShader->SetUniform("colormap", static_cast<GLint>(cMap));
     glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
-    OpenGLState::BindVertexArray(fanVAO);
+    OpenGLState::BindVertexArray(displayVAO);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, (fanDiv+1)*2);
     OpenGLState::BindVertexArray(0);
     OpenGLState::BindFramebuffer(0);
@@ -520,50 +433,6 @@ void OpenGLFLS::DrawLDR(GLuint destinationFBO, bool updated)
         OpenGLState::UnbindTexture(TEX_POSTPROCESS1);
         newData = true;
     }
-}
-
-///////////////////////// Static /////////////////////////////
-void OpenGLFLS::Init()
-{
-    sonarInputShader[0] = new GLSLShader("sonarInput.frag", "sonarInput.vert");
-    sonarInputShader[0]->AddUniform("MVP", ParameterType::MAT4);
-    sonarInputShader[0]->AddUniform("M", ParameterType::MAT4);
-    sonarInputShader[0]->AddUniform("N", ParameterType::MAT3);
-    sonarInputShader[0]->AddUniform("eyePos", ParameterType::VEC3);
-    sonarInputShader[0]->AddUniform("restitution", ParameterType::FLOAT);
-    
-    sonarInputShader[1] = new GLSLShader("sonarInputUv.frag", "sonarInputUv.vert");
-    sonarInputShader[1]->AddUniform("MVP", ParameterType::MAT4);
-    sonarInputShader[1]->AddUniform("M", ParameterType::MAT4);
-    sonarInputShader[1]->AddUniform("N", ParameterType::MAT3);
-    sonarInputShader[1]->AddUniform("eyePos", ParameterType::VEC3);
-    sonarInputShader[1]->AddUniform("restitution", ParameterType::FLOAT);
-    sonarInputShader[1]->AddUniform("texNormal", ParameterType::INT);
-    sonarInputShader[1]->Use();
-    sonarInputShader[1]->SetUniform("texNormal", TEX_MAT_NORMAL);
-    OpenGLState::UseProgram(0);
-    
-    std::vector<GLSLSource> sources;
-    sources.push_back(GLSLSource(GL_COMPUTE_SHADER, "sonarPostprocess.comp"));
-    sonarPostprocessShader = new GLSLShader(sources);
-    sonarPostprocessShader->AddUniform("sonarOutput", ParameterType::INT);
-    sonarPostprocessShader->AddUniform("sonarPost", ParameterType::INT);
-    sonarPostprocessShader->Use();
-    sonarPostprocessShader->SetUniform("sonarOutput", TEX_POSTPROCESS1);
-    sonarPostprocessShader->SetUniform("sonarPost", TEX_POSTPROCESS2);
-    OpenGLState::UseProgram(0);
-
-    sonarVisualizeShader = new GLSLShader("sonarVisualize.frag", "printer.vert");
-    sonarVisualizeShader->AddUniform("texSonarData", ParameterType::INT);
-    sonarVisualizeShader->AddUniform("colormap", ParameterType::INT);
-}
-
-void OpenGLFLS::Destroy()
-{
-    if(sonarInputShader[0] != nullptr) delete sonarInputShader[0];
-    if(sonarInputShader[1] != nullptr) delete sonarInputShader[1];
-    if(sonarPostprocessShader != nullptr) delete sonarPostprocessShader;
-    if(sonarVisualizeShader != nullptr) delete sonarVisualizeShader;
 }
 
 }

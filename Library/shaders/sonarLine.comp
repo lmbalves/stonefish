@@ -103,7 +103,7 @@ void main()
         float value = gain * (float(gl_GlobalInvocationID.x)/float(N_HALF_BINS-1)*0.5+0.5) //Distance dependent amount of noise 
                       * gaussian(-vec2(float(gl_GlobalInvocationID.x)/float(N_HALF_BINS-1), 0.0), noiseStddev.y, 0.0); //Additive noise
         if(data.y > 0.0)
-            value += 0.5 * data.x/data.y * gain * gaussian(vec2(0.0), noiseStddev.x, 1.0); //Multiplicative noise
+            value += 0.7 * data.x/data.y * gain * gaussian(vec2(0.0), noiseStddev.x, 1.0); //Multiplicative noise
         value = clamp(value, 0.0, 1.0);
         //Store new line
         imageStore(sonarOutput, ivec2(bin, 0), vec4(value));
