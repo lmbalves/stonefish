@@ -176,12 +176,6 @@
 			<noise ned_position="0.5"/>
 		</sensor>
 
-		<sensor name="proscilica" type="camera" rate="10.0">
-			<link name="Vehicle"/>
-			<origin rpy="0.0 0.0 1.571" xyz="0.5 -0.12 0.5"/>
-			<specs resolution_x="1360" resolution_y="1024" horizontal_fov="55.0"/>
-		</sensor>
-
 		<actuator name="ThrusterSurgePort" type="thruster">
 			<link name="Vehicle"/>
 			<origin rpy="3.1416 0.0 0.0" xyz="-0.3297 -0.2587 -0.021"/>
@@ -237,13 +231,6 @@
 			</propeller>
 		</actuator>
 
-		<light name="Omni">
-			<link name="Vehicle"/>
-			<specs illuminance="20000.0" radius="0.01"/>
-			<color temperature="3000.0"/>
-			<origin xyz="0.0 0.0 -1.0" rpy="0.0 0.0 0.0"/>
-		</light>
-        
 		<world_transform rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
 	</robot>
 </scenario>
