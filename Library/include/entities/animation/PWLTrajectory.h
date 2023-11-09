@@ -55,7 +55,7 @@ namespace sf
          \param keyTime the time at point
          \param keyTransform the transform at point
          */
-        void AddKeyPoint(Scalar keyTime, Transform keyTransform);
+        virtual void AddKeyPoint(Scalar keyTime, Transform keyTransform);
 
         //! A method updating the interpolated transform and velocities.
         virtual void Interpolate();
@@ -64,11 +64,11 @@ namespace sf
         virtual void BuildGraphicalPath();
 
         //! A method returning the elements that should be rendered.
-        Renderable Render();
+        std::vector<Renderable> Render();
 
     protected:
         std::vector<KeyPoint> points;
-        Renderable path;
+        std::vector<Renderable> vis;
     };
 }
 
