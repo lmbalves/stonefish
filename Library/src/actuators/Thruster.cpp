@@ -107,6 +107,11 @@ Scalar Thruster::getDiameter() const
     return D;
 }
 
+Scalar Thruster::getMaxRPM() const
+{
+    return omegaLim * Scalar(60)/(Scalar(2) * M_PI);
+}
+
 bool Thruster::isPropellerRight() const
 {
     return RH;

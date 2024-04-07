@@ -83,6 +83,9 @@ namespace sf
         //! A method returning the diameter of the thruster propeller [m].
         Scalar getDiameter() const;
 
+        //! A method returning the maximum speed of the thruster [RPM].
+        Scalar getMaxRPM() const;
+
         //! A method informing if the propeller is right-handed.
         bool isPropellerRight() const;
         
