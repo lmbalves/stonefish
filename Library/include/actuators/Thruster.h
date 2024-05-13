@@ -20,7 +20,7 @@
 //  Stonefish
 //
 //  Created by Patryk Cieslak on 10/10/2017.
-//  Copyright (c) 2017-2023 Patryk Cieslak. All rights reserved.
+//  Copyright (c) 2017-2024 Patryk Cieslak. All rights reserved.
 //
 
 #ifndef __Stonefish_Thruster__
@@ -83,6 +83,9 @@ namespace sf
         //! A method returning the diameter of the thruster propeller [m].
         Scalar getDiameter() const;
 
+        //! A method returning the maximum speed of the thruster [RPM].
+        Scalar getMaxRPM() const;
+
         //! A method informing if the propeller is right-handed.
         bool isPropellerRight() const;
         
@@ -90,6 +93,8 @@ namespace sf
         ActuatorType getType() const;
         
     private:
+        void WatchdogTimeout() override;
+
         //Params
         Scalar D;
         std::pair<Scalar, Scalar> kT;
