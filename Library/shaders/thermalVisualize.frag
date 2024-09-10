@@ -21,24 +21,15 @@
 
 in vec2 texcoord;
 out vec4 fragColor;
-uniform sampler2D texFlow;
-uniform float maxVel;
+uniform sampler2D texTemperature;
+uniform int colorMap;
+uniform vec2 displayRange;
 
-const float PI = 3.14159265359;
-
-vec3 hsvToRgb(vec3 c)
-{
-    vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
-    vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
-    return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
-}
+#inject "colorMapping.glsl"
 
 void main()
 {
-    vec2 vel = texture(texFlow, texcoord).xy;
-    float angle = 0.0;
-    if(abs(vel.x) > 1e-6)
-        angle = clamp((atan(vel.y, vel.x)/PI+1.0)/2.0, 0.0, 1.0); // Angle 0.0 - 1.0 (0.0 - 360.0 deg)
-    float mag = clamp(length(vel)/maxVel, 0.0, 1.0); // Normalized velocity magnitude
-    fragColor = vec4(hsvToRgb(vec3(angle, 1.0, mag)), 1.0);
+    float T = texture(texTemperature, texcoord).r;
+    float Tnormalized = (T - displayRange.x)/(displayRange.y - displayRange.x);
+    fragColor = vec4(applyColorMapping(Tnormalized, colorMap), 1.0);
 }
