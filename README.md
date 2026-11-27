@@ -6,7 +6,7 @@
 # ***Stonefish***
 ### An advanced simulation tool developed for marine robotics.
 
-> **Fork note (`lyrical` branch, 1.6.1):** upstream Stonefish 1.6 ([patrykcieslak/stonefish](https://github.com/patrykcieslak/stonefish), tag `v1.6`) plus one patch: the ocean surface shaders link `blinnPhong.frag` as well as `lighting.frag`, without which strict drivers (e.g. NVIDIA) reject the ocean programs with `unresolved reference to function ShadingModel` and the ocean surface is never drawn. Used by the IRIS AUV simulation ([lmbalves/iris_stonefish](https://github.com/lmbalves/iris_stonefish), `lyrical` branch) together with [lmbalves/stonefish_ros2](https://github.com/lmbalves/stonefish_ros2) `lyrical`.
+> **Fork note (master, Stonefish 1.6.1):** upstream Stonefish 1.6 ([patrykcieslak/stonefish](https://github.com/patrykcieslak/stonefish), tag `v1.6`) plus two patches: the ocean surface shaders link `blinnPhong.frag` as well as `lighting.frag`, without which strict drivers (e.g. NVIDIA) reject the ocean programs with `unresolved reference to function ShadingModel` and the ocean surface is never drawn; and the `<algorithm>` includes GCC 15 needs to compile. Used by the IRIS AUV simulation ([lmbalves/iris_stonefish](https://github.com/lmbalves/iris_stonefish)) together with [lmbalves/stonefish_ros2](https://github.com/lmbalves/stonefish_ros2).
 
 Stonefish is a C++ library combining a physics engine and a lightweight rendering pipeline. The physics engine is based on the core functionality of the [Bullet Physics](https://pybullet.org) library, extended to deliver realistic simulation of marine robots. It is directed towards researchers in the field of marine robotics but can as well be used as a general purpose robot simulator. 
 
