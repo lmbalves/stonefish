@@ -92,6 +92,11 @@ const CompoundPart& Compound::GetPart(size_t partId) const
         cCritical("Part of compound body with id %d does not exist!", partId);
     }
 }
+
+size_t Compound::GetPartsCount() const
+{
+    return parts_.size();
+}
     
 SolidType Compound::GetSolidType() const
 {

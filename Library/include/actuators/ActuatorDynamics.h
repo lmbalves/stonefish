@@ -27,7 +27,9 @@
 #pragma once
 
 #include "StonefishCommon.h"
+#include <algorithm>
 #include <memory>
+#include <utility>
 
 namespace sf
 {

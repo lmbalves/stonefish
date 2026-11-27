@@ -26,6 +26,7 @@
 #include "graphics/GLSLShader.h"
 
 #include <fstream>
+#include <algorithm>
 #include "core/SimulationApp.h"
 #include "graphics/OpenGLState.h"
 #include "utils/SystemUtil.hpp"

@@ -100,6 +100,9 @@ namespace sf
         //! A method returning a pointer to one part of the compound body.
         const CompoundPart& GetPart(size_t partId) const;
 
+        //! A method returning the number of parts of the compound body.
+        size_t GetPartsCount() const;
+
         //! A method that returns the type of solid.
         SolidType GetSolidType() const;
         

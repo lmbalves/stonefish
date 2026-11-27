@@ -2,3 +2,8 @@
 .vscode/
 .venv/
 build/
+# Local build and staging prefixes
+stage-build/
+install/
+build-usr-local/
+verify-build/
