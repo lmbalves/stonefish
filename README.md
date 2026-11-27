@@ -6,6 +6,8 @@
 # ***Stonefish***
 ### An advanced simulation tool developed for marine robotics.
 
+> **Fork note (`lyrical` branch, 1.6.1):** upstream Stonefish 1.6 ([patrykcieslak/stonefish](https://github.com/patrykcieslak/stonefish), tag `v1.6`) plus one patch: the ocean surface shaders link `blinnPhong.frag` as well as `lighting.frag`, without which strict drivers (e.g. NVIDIA) reject the ocean programs with `unresolved reference to function ShadingModel` and the ocean surface is never drawn. Used by the IRIS AUV simulation ([lmbalves/iris_stonefish](https://github.com/lmbalves/iris_stonefish), `lyrical` branch) together with [lmbalves/stonefish_ros2](https://github.com/lmbalves/stonefish_ros2) `lyrical`.
+
 Stonefish is a C++ library combining a physics engine and a lightweight rendering pipeline. The physics engine is based on the core functionality of the [Bullet Physics](https://pybullet.org) library, extended to deliver realistic simulation of marine robots. It is directed towards researchers in the field of marine robotics but can as well be used as a general purpose robot simulator. 
 
 Stonefish includes advanced hydrodynamic computations based on actual geometry of bodies, to better approximate hydrodynamic forces and allow for effects not possible when using symbolic models. The rendering pipeline, developed from the ground up, delivers realistic rendering of atmosphere, ocean and underwater environment. Special focus was put on the latter, where effects of wavelength-dependent light absorption and scattering were considered (other simulators often use only blue fog). 
