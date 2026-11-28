@@ -7,3 +7,4 @@ stage-build/
 install/
 build-usr-local/
 verify-build/
+COLCON_IGNORE
